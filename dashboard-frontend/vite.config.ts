@@ -15,6 +15,7 @@ export default defineConfig({
     // VPS / Caddy: allow public Host header (otherwise Vite returns 403)
     allowedHosts: [
       "andalucia.luisandresvelazquez.com",
+      "andalucia.luisvelazquez.app",
       ".luisandresvelazquez.com",
       "localhost",
       "agro-dashboard-frontend",
