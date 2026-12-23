@@ -200,10 +200,10 @@ export function IntradayHeatPanel(props: {
                       />
                       <Tooltip
                         contentStyle={{ fontSize: 12 }}
-                        formatter={(value: number, name: string) => {
-                          if (name === "temp") return [`${Number(value).toFixed(1)} °C`, "Temp."];
-                          if (name === "rh") return [`${Number(value).toFixed(0)} %`, "Humedad"];
-                          return [value, name];
+                        formatter={(value, name) => {
+                          if (name === "temp") return [`${Number(value ?? 0).toFixed(1)} °C`, "Temp."];
+                          if (name === "rh") return [`${Number(value ?? 0).toFixed(0)} %`, "Humedad"];
+                          return [String(value ?? "—"), String(name ?? "")];
                         }}
                       />
                       <ReferenceLine

@@ -19,9 +19,8 @@ from sqlalchemy import text
 
 from common import (
     DEFAULT_HEADERS,
-    delete_partition_for_date,
     get_engine_with_schema,
-    write_polars_to_table,
+    replace_partition_with_polars,
 )
 
 logger = logging.getLogger(__name__)
@@ -348,8 +347,14 @@ def load_to_postgres(df: pl.DataFrame, partition_date: str) -> int:
     existing = [c for c in keep_cols if c in df.columns]
     load_df = df.select(existing)
 
-    delete_partition_for_date(engine, RAW_TABLE, "fecha", partition_date)
-    write_polars_to_table(engine, load_df, "raw", "raw_siar_clima_diario")
+    replace_partition_with_polars(
+        engine,
+        load_df,
+        "raw",
+        "raw_siar_clima_diario",
+        "fecha",
+        partition_date,
+    )
     logger.info("Cargadas %s filas en %s para %s", load_df.height, RAW_TABLE, partition_date)
     return load_df.height
 

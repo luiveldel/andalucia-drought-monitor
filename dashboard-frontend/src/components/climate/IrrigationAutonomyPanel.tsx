@@ -270,7 +270,7 @@ export function IrrigationAutonomyPanel(props: {
                     <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} width={40} />
                     <Tooltip
-                      formatter={(value: number | string) => [`${value} d`, "Autonomía"]}
+                      formatter={(value) => [`${value ?? "—"} d`, "Autonomía"]}
                       labelFormatter={(_, payload) => {
                         const pt = payload?.[0]?.payload as { fullDate?: string } | undefined;
                         return pt?.fullDate ?? "";
@@ -302,7 +302,7 @@ export function IrrigationAutonomyPanel(props: {
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} width={36} />
                     <Tooltip
-                      formatter={(value: number | string) => [`${value} d`, "Autonomía"]}
+                      formatter={(value) => [`${value ?? "—"} d`, "Autonomía"]}
                       labelFormatter={(_, payload) => {
                         const row = payload?.[0]?.payload as { full?: string } | undefined;
                         return row?.full ?? "";

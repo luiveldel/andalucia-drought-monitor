@@ -13,10 +13,9 @@ from sqlalchemy import text
 
 from common import (
     DEFAULT_HEADERS,
-    delete_partition_for_date,
     get_engine_with_schema,
+    replace_partition_with_polars,
     unwrap_api_payload,
-    write_polars_to_table,
     load_settings,
 )
 
@@ -100,8 +99,14 @@ def load_to_postgres(df: pl.DataFrame, partition_date: str) -> int:
     with engine.begin() as conn:
         conn.execute(text(create_sql))
 
-    delete_partition_for_date(engine, f"{settings['schema']}.{RAW_TABLE}", "fecha", partition_date)
-    write_polars_to_table(engine, df, settings['schema'], RAW_TABLE)
+    replace_partition_with_polars(
+        engine,
+        df,
+        settings["schema"],
+        RAW_TABLE,
+        "fecha",
+        partition_date,
+    )
 
     logger.info("Cargadas %s filas en %s para %s", df.height, RAW_TABLE, partition_date)
     return df.height

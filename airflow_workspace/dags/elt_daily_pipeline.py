@@ -3,19 +3,22 @@ Daily ELT pipeline: ingest raw data then run dbt (staging → marts).
 
 Flow:
   1. Reservoir catalog (full refresh)
-  2. Daily embalses + RIA climate ingest (parallel, partitioned by ds)
+  2. Daily embalses + RIA + SiAR climate ingest (parallel, partitioned by ds)
   3. dbt run + test
 """
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import datetime, timedelta
 
 from airflow.decorators import dag
+from airflow.exceptions import AirflowSkipException
 from airflow.operators.empty import EmptyOperator
 from airflow.operators.bash import BashOperator
 from airflow.operators.python import PythonOperator
+from airflow.utils.trigger_rule import TriggerRule
 
 SCRIPTS_PATH = "/opt/airflow/scripts"
 DBT_PROJECT_DIR = "/opt/airflow/dbt_project"
@@ -47,6 +50,17 @@ def ingest_ria_clima(partition_date: str, **kwargs) -> int:
     kwargs["ti"].xcom_push(key="rows_loaded", value=rows_loaded)
     return rows_loaded
 
+def ingest_siar_clima(partition_date: str, **kwargs) -> int:
+    """Daily SiAR ingest when the API token is configured."""
+    if not os.environ.get("SIAR_API_KEY", "").strip():
+        raise AirflowSkipException("SIAR_API_KEY is not configured")
+
+    from extract_siar import run
+
+    rows_loaded = run(partition_date, with_station_meta=False)
+    kwargs["ti"].xcom_push(key="rows_loaded", value=rows_loaded)
+    return rows_loaded
+
 dbt_run_test = f"""
 set -euo pipefail
 cd {DBT_PROJECT_DIR}
@@ -57,7 +71,7 @@ dbt test --profiles-dir . --target dev
 @dag(
     dag_id="elt_daily_pipeline",
     default_args=default_args,
-    description="Daily ELT: REDIAM + RIA ingest → dbt staging/marts",
+    description="Daily ELT: REDIAM + RIA + optional SiAR ingest → dbt staging/marts",
     schedule="0 7 * * *",
     start_date=datetime(2024, 1, 1),
     catchup=False,
@@ -83,32 +97,25 @@ def dag_() -> None:
         execution_timeout=timedelta(minutes=60),
     )
 
+    siar = PythonOperator(
+        task_id="ingest_siar_clima_daily",
+        python_callable=ingest_siar_clima,
+        op_kwargs={"partition_date": EXECUTION_DATE},
+        execution_timeout=timedelta(minutes=45),
+    )
+
     dbt_transform = BashOperator(
         task_id="dbt_run_and_test",
         bash_command=dbt_run_test,
         retries=1,
         retry_delay=timedelta(minutes=10),
         execution_timeout=timedelta(minutes=30),
+        trigger_rule=TriggerRule.NONE_FAILED_MIN_ONE_SUCCESS,
     )
 
-    start >> [embalses, ria] >> dbt_transform >> end
+    start >> [embalses, ria, siar] >> dbt_transform >> end
 
 dag_()
 
 
-# SiAR hourly ingest: ENABLED in lavd-airflow-dags (task ingest_siar_clima_hourly). Local stub kept for reference.
-# Optional SiAR hourly ingest (olas de calor intradía):
-# Enable when SIAR_API_KEY is present and quota allows.
-#
-# def ingest_siar_hourly(partition_date: str, **kwargs) -> int:
-#     from extract_siar_hourly import run
-#     return run(partition_date, fecha_final=partition_date)
-#
-# siar_hourly = PythonOperator(
-#     task_id="ingest_siar_hourly",
-#     python_callable=ingest_siar_hourly,
-#     op_kwargs={"partition_date": EXECUTION_DATE},
-#     execution_timeout=timedelta(minutes=30),
-# )
-# Wire after daily SiAR (or parallel with care for API quota):
-#   siar_daily >> siar_hourly >> dbt_run
+# SiAR hourly ingest is separately scheduled in the external lavd-airflow-dags project.

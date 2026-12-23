@@ -24,7 +24,7 @@ from sqlalchemy import text
 from common import (
     DEFAULT_HEADERS,
     get_engine_with_schema,
-    write_polars_to_table,
+    write_polars_to_connection,
 )
 from extract_siar import (
     DEFAULT_CCAA,
@@ -148,24 +148,6 @@ def load_to_postgres(
             PRIMARY KEY (fecha, hora_min, ccaa_codigo, codigo_estacion)
         )
     """
-    with engine.begin() as conn:
-        conn.execute(text(create_sql))
-        conn.execute(
-            text(
-                f"""
-                DELETE FROM {RAW_TABLE}
-                WHERE ccaa_codigo = :ccaa
-                  AND fecha >= CAST(:fi AS date)
-                  AND fecha <= CAST(:ff AS date)
-                """
-            ),
-            {
-                "ccaa": ccaa,
-                "fi": fecha_inicial,
-                "ff": fecha_final,
-            },
-        )
-
     keep = [
         "fecha",
         "hora_min",
@@ -185,7 +167,25 @@ def load_to_postgres(
     ]
     existing = [c for c in keep if c in df.columns]
     load_df = df.select(existing)
-    write_polars_to_table(engine, load_df, "raw", RAW_TABLE_NAME)
+
+    with engine.begin() as conn:
+        conn.execute(text(create_sql))
+        conn.execute(
+            text(
+                f"""
+                DELETE FROM {RAW_TABLE}
+                WHERE ccaa_codigo = :ccaa
+                  AND fecha >= CAST(:fi AS date)
+                  AND fecha <= CAST(:ff AS date)
+                """
+            ),
+            {
+                "ccaa": ccaa,
+                "fi": fecha_inicial,
+                "ff": fecha_final,
+            },
+        )
+        write_polars_to_connection(conn, load_df, "raw", RAW_TABLE_NAME)
     logger.info(
         "Cargadas %s filas en %s (%s → %s)",
         load_df.height,

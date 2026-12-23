@@ -10,7 +10,8 @@
 ## Siguiente
 - [ ] SPI-12 real con climatología de referencia
 - [ ] GIS agrícola SIGPAC (no solo provincias)
-- [ ] Comparativa interactiva provincia A vs B en UI
-- [ ] Tests API + smoke e2e del dashboard
-- [ ] `.env` documentado; sacar secretos de compose para no-dev
-- [ ] CI (lint + typecheck + dbt parse)
+- [x] Comparativa interactiva provincia A vs B en UI
+- [x] Tests unitarios API e ingesta
+- [ ] Smoke e2e del dashboard
+- [x] `.env` y secretos de producción documentados
+- [x] CI (frontend build/typecheck, tests backend e ingesta, dbt parse)

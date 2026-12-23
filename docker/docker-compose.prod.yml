@@ -13,12 +13,17 @@ services:
         required: false
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a unique production POSTGRES_PASSWORD}
+      POSTGRES_DWH_USER: ${POSTGRES_DWH_USER:-dwh_user}
+      POSTGRES_DWH_PASSWORD: ${POSTGRES_DWH_PASSWORD:?Set a unique production POSTGRES_DWH_PASSWORD}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Set a unique AIRFLOW_DB_PASSWORD}
+      METABASE_DB_PASSWORD: ${METABASE_DB_PASSWORD:?Set a unique METABASE_DB_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql
+      - ./init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+      - ./init-databases.sql:/opt/init-databases.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}"']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -39,7 +44,7 @@ services:
       POSTGRES_DWH_PORT: ${POSTGRES_DWH_PORT:-5432}
       POSTGRES_DWH_DB: ${POSTGRES_DWH_DB:-agro_sequia}
       POSTGRES_DWH_USER: ${POSTGRES_DWH_USER:-dwh_user}
-      POSTGRES_DWH_PASSWORD: ${POSTGRES_DWH_PASSWORD:-dwh_password}
+      POSTGRES_DWH_PASSWORD: ${POSTGRES_DWH_PASSWORD:?Set a unique production POSTGRES_DWH_PASSWORD}
       POSTGRES_DWH_SCHEMA: ${POSTGRES_DWH_SCHEMA:-marts}
       AEMET_API_KEY: ${AEMET_API_KEY:-}
     depends_on:
@@ -55,15 +60,10 @@ services:
     build:
       context: ../dashboard-frontend
       dockerfile: Dockerfile
+      target: production
       args:
         VITE_CARTO_API_KEY: ${VITE_CARTO_API_KEY:-}
     container_name: agro-dashboard-frontend
-    env_file:
-      - path: ../.env
-        required: false
-    environment:
-      VITE_PROXY_TARGET: http://dashboard-api:8000
-      VITE_CARTO_API_KEY: ${VITE_CARTO_API_KEY:-}
     depends_on:
       - dashboard-api
     networks:

@@ -11,7 +11,11 @@ import polars as pl
 from sqlalchemy import text
 
 from extract_embalses import fetch_catalog
-from common import get_engine_with_schema, load_settings, write_polars_to_table
+from common import (
+    get_engine_with_schema,
+    load_settings,
+    write_polars_to_connection,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,8 +67,7 @@ def load_to_postgres(df: pl.DataFrame) -> int:
     with engine.begin() as conn:
         conn.execute(text(create_sql))
         conn.execute(text(f"TRUNCATE TABLE {settings['schema']}.{RAW_TABLE}"))
-
-    write_polars_to_table(engine, df, settings['schema'], RAW_TABLE)
+        write_polars_to_connection(conn, df, settings["schema"], RAW_TABLE)
 
     logger.info("Loaded %s catalog rows into %s", df.height, RAW_TABLE)
     return df.height

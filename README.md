@@ -61,7 +61,15 @@ npm run dev   # proxy /api → VITE_PROXY_TARGET o localhost:8000
 3. Arranca con `make up` o `make dashboard-up` (el Makefile pasa `--env-file .env`).
 4. El mapa usa el parámetro de URL `?key=` (no `api_key`). Si ves la marca de agua, haz hard-refresh (Ctrl+Shift+R): el CDN y el navegador cachean las teselas.
 
-Docker Compose también lee `docker/../.env` para el servicio `dashboard-frontend` y pasa la variable al contenedor (runtime) y como build arg. El `.env` está en `.gitignore` y en `.dockerignore`: no se copia dentro de la imagen.
+En desarrollo, Docker Compose pasa `VITE_CARTO_API_KEY` al build y al servidor Vite.
+En producción, la clave se incorpora al bundle estático durante el build. El `.env`
+está en `.gitignore` y en `.dockerignore`.
+
+Para producción, sustituye `POSTGRES_PASSWORD`, `POSTGRES_DWH_PASSWORD`,
+`AIRFLOW_DB_PASSWORD` y `METABASE_DB_PASSWORD` por secretos únicos antes de
+arrancar `docker-compose.prod.yml`; esos secretos son obligatorios en el overlay.
+La inicialización solo se ejecuta al crear un volumen Postgres vacío. Si el
+volumen ya existe, rota las contraseñas en PostgreSQL antes de cambiar `.env`.
 
 ## Marca / emblema
 

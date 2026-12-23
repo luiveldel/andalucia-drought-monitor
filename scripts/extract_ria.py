@@ -13,10 +13,9 @@ from sqlalchemy import text
 
 from common import (
     DEFAULT_HEADERS,
-    delete_partition_for_date,
     get_engine_with_schema,
+    replace_partition_with_polars,
     unwrap_api_payload,
-    write_polars_to_table,
 )
 
 logger = logging.getLogger(__name__)
@@ -48,7 +47,7 @@ def fetch_station_day(
         f"{provincia_id}/{codigo_estacion}/{partition_date}/{partition_date}/true"
     )
     response = requests.get(url, headers=DEFAULT_HEADERS, timeout=REQUEST_TIMEOUT)
-    if response.status_code in {404, 500, 502, 503}:
+    if response.status_code == 404:
         logger.debug(
             "Sin datos RIA para %s/%s (%s): HTTP %s",
             provincia_id,
@@ -187,8 +186,14 @@ def load_to_postgres(df: pl.DataFrame, partition_date: str) -> int:
     existing_cols = [col for col in keep_cols if col in load_df.columns]
     load_df = load_df.select(existing_cols)
 
-    delete_partition_for_date(engine, RAW_TABLE, "fecha", partition_date)
-    write_polars_to_table(engine, load_df, "raw", "raw_ria_clima_diario")
+    replace_partition_with_polars(
+        engine,
+        load_df,
+        "raw",
+        "raw_ria_clima_diario",
+        "fecha",
+        partition_date,
+    )
 
     logger.info("Cargadas %s filas en %s para %s", load_df.height, RAW_TABLE, partition_date)
     return load_df.height
